@@ -88,4 +88,13 @@ describe("WhatsApp numbered daily income report", () => {
     expect(rows[0].amount).toBeNull();
     expect(rows[0].issues.join(" ")).toContain("Rincian belum lengkap");
   });
+
+  it("keeps support for the earlier free-form single-unit message", () => {
+    const rows = parseChat(
+      "Tanggal laporan: 01/12/2026\nUnit: OMI PUTRA\nTotal pemasukan: Rp 1.500.000",
+      units
+    );
+    expect(rows[0]).toMatchObject({ date: "2026-12-01", unitId: "omi-putra", amount: 1500000, type: "income" });
+  });
+
 });

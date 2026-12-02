@@ -203,7 +203,7 @@ function parseFreeform(text: string, units: Unit[]): Candidate[] {
   const unit = findUnitInText(source, units);
   const explicitUnit = source.match(/(?:unit|usaha|cabang)\s*[:=-]\s*([^\r\n,;]+)/i);
   const unitName = unit?.name ?? explicitUnit?.[1]?.trim() ?? "";
-  const matches = [...source.matchAll(/(?:total|jumlah|nominal|pemasukan|pendapatan|pengeluaran|omzet)\s*[:=]\s*(?:rp\.?\s*)?([0-9][0-9.,]*)/gi)];
+  const matches = [...source.matchAll(/(?:total(?:\s+(?:pemasukan|pendapatan|pengeluaran|uang masuk|uang keluar))?|jumlah|nominal|pemasukan|pendapatan|pengeluaran|omzet)\s*[:=]\s*(?:rp\.?\s*)?([0-9][0-9.,]*)/gi)];
   const rpMatches = [...source.matchAll(/\brp\.?\s*([0-9][0-9.,]*)/gi)];
   const values = (matches.length ? matches : rpMatches).map((match) => parseAmount(match[1])).filter((value): value is number => value !== null);
   const unique = [...new Set(values)];
