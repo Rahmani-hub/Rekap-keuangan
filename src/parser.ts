@@ -33,9 +33,9 @@ const MONTHS: Record<string, number> = {
   oktober: 10, okt: 10, november: 11, nov: 11, desember: 12, des: 12
 };
 
-const makeId = () => typeof crypto !== "undefined" && "randomUUID" in crypto
+export const createId = () => typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
   ? crypto.randomUUID()
-  : "rk-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10);
+  : "rk-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 12);
 
 const norm = (s: string) => s.normalize("NFD")
   .replace(/[\u0300-\u036f]/g, "")
@@ -142,7 +142,7 @@ function finalizeDraft(
 
   const source = draft.sourceLines.join("\n");
   return {
-    id: makeId(),
+    id: createId(),
     date,
     unitId: unit?.id ?? null,
     unitName: draft.unitName || null,
