@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createId, parseChat } from "./parser";
+import { countReports, createId, parseChat } from "./parser";
 import type { Unit } from "./parser";
 
 const units: Unit[] = [
@@ -102,6 +102,30 @@ describe("WhatsApp numbered daily income report", () => {
     const value = createId();
     expect(typeof value).toBe("string");
     expect(value.length).toBeGreaterThan(0);
+  });
+
+
+  it("imports two daily chats separated by a divider without mixing dates", () => {
+    const batch = sample + "\n---\n" + "List UANG MASUK\nSelasa, 01 Desember 2026\n1. OMI PUTRA:1.914.000\n2. OMI PUTRI: 4.135.000\n3. WARUNG:\n4. KANTIN MINUM PUTRA\n- pagi=2.200.000\n- siang=1.050.000\n- total=3.250.000\n5. KANTIN MINUM PUTRI:2.000.000\n6. KANTIN WADAI PUTRA: 365.000\n7. KANTIN WADAI PUTRI:540.000\n8. LONDRY PUTRA\n- TUNAI:35.000\n- TABUNGAN:542.000\n9. LONDRY PUTRI\n- TUNAI:\n- TABUNGAN:\n10. KANTIN MI: 850.000\n11. PANGKALAN GAS:\n12. GALERI:";
+    expect(countReports(batch)).toBe(2);
+    const rows = parseChat(batch, units);
+    expect(rows).toHaveLength(24);
+    expect(rows.every((row) => row.date === "2026-12-01" || row.date === "2026-12-02")).toBe(true);
+    expect(rows.find((row) => row.unitName === "OMI PUTRA" && row.date === "2026-12-01")?.amount).toBe(1914000);
+    expect(rows.find((row) => row.unitName === "OMI PUTRA" && row.date === "2026-12-02")?.amount).toBe(2287000);
+    const day1 = rows.filter((row) => row.date === "2026-12-01").reduce((sum, row) => sum + (row.amount ?? 0), 0);
+    const day2 = rows.filter((row) => row.date === "2026-12-02").reduce((sum, row) => sum + (row.amount ?? 0), 0);
+    expect(day1).toBe(13631000);
+    expect(day2).toBe(17997000);
+  });
+
+  it("detects multiple chats pasted consecutively without divider lines", () => {
+    const batch = sample + "\n" + "List UANG MASUK\nSelasa, 01 Desember 2026\n1. OMI PUTRA:1.914.000\n2. OMI PUTRI: 4.135.000\n3. WARUNG:\n4. KANTIN MINUM PUTRA\n- pagi=2.200.000\n- siang=1.050.000\n- total=3.250.000\n5. KANTIN MINUM PUTRI:2.000.000\n6. KANTIN WADAI PUTRA: 365.000\n7. KANTIN WADAI PUTRI:540.000\n8. LONDRY PUTRA\n- TUNAI:35.000\n- TABUNGAN:542.000\n9. LONDRY PUTRI\n- TUNAI:\n- TABUNGAN:\n10. KANTIN MI: 850.000\n11. PANGKALAN GAS:\n12. GALERI:";
+    expect(countReports(batch)).toBe(2);
+    const rows = parseChat(batch, units);
+    expect(rows).toHaveLength(24);
+    expect(rows.find((row) => row.unitName === "OMI PUTRI" && row.date === "2026-12-01")?.amount).toBe(4135000);
+    expect(rows.find((row) => row.unitName === "OMI PUTRI" && row.date === "2026-12-02")?.amount).toBe(6892000);
   });
 
 });

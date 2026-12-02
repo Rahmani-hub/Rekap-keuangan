@@ -158,7 +158,7 @@ function finalizeDraft(
   };
 }
 
-function parseNumberedReport(text: string, units: Unit[]): Candidate[] {
+function parseNumberedReport(text: string, units: Unit[], lineOffset = 0): Candidate[] {
   const lines = text.replace(/\r\n?/g, "\n").split("\n");
   const reportDate = dateOf(text);
   const reportType = detectType(lines.slice(0, 4).join(" "));
@@ -181,7 +181,7 @@ function parseNumberedReport(text: string, units: Unit[]): Candidate[] {
         hasInlineAmount: rawAmount.length > 0,
         details: [],
         sourceLines: [line],
-        line: index + 1
+        line: lineOffset + index + 1
       };
       drafts.push(current);
       return;
@@ -197,7 +197,7 @@ function parseNumberedReport(text: string, units: Unit[]): Candidate[] {
   return drafts.map((draft) => finalizeDraft(draft, reportDate, reportType, units));
 }
 
-function parseFreeform(text: string, units: Unit[]): Candidate[] {
+function parseFreeform(text: string, units: Unit[], lineOffset = 0): Candidate[] {
   const source = text.trim();
   if (!source) return [];
   const unit = findUnitInText(source, units);
@@ -217,7 +217,7 @@ function parseFreeform(text: string, units: Unit[]): Candidate[] {
   if (!special && unique.length !== 1) issues.push(unique.length ? "Beberapa nominal ditemukan; tentukan total." : "Nominal belum dikenali.");
 
   return [{
-    id: makeId(),
+    id: createId(),
     date: dateOf(source),
     unitId: unit?.id ?? null,
     unitName: unitName || null,
@@ -226,16 +226,74 @@ function parseFreeform(text: string, units: Unit[]): Candidate[] {
     details: [],
     special,
     source,
-    line: 1,
+    line: lineOffset + 1,
     issues,
     duplicate: false,
     conflict: false
   }];
 }
 
+type ReportBlock = { text: string; startLine: number };
+
+function hasNumberedEntries(lines: string[]): boolean {
+  return lines.some((line) => /^\s*\d+\s*[.)]\s*/.test(line));
+}
+
+function isReportHeader(line: string): boolean {
+  return /^(?:list\s+)?uang\s+(?:masuk|keluar)\b/i.test(line.trim())
+    || /^laporan(?:\s|:|-)/i.test(line.trim());
+}
+
+function splitReports(text: string): ReportBlock[] {
+  const lines = text.replace(/\r\n?/g, "\n").split("\n");
+  const reports: ReportBlock[] = [];
+  let current: string[] = [];
+  let startLine = 1;
+
+  const flush = () => {
+    const content = current.join("\n").trim();
+    if (content) reports.push({ text: content, startLine });
+    current = [];
+  };
+
+  lines.forEach((line, index) => {
+    const trimmed = line.trim();
+    if (/^(?:-{3,}|={3,}|_{3,})$/.test(trimmed)) {
+      flush();
+      startLine = index + 2;
+      return;
+    }
+
+    const alreadyHasEntries = hasNumberedEntries(current);
+    const beginsNextReport = alreadyHasEntries
+      && (isReportHeader(trimmed) || Boolean(dateOf(trimmed)));
+
+    if (beginsNextReport) {
+      flush();
+      startLine = index + 1;
+    } else if (current.length === 0) {
+      startLine = index + 1;
+    }
+
+    current.push(line);
+  });
+
+  flush();
+  return reports;
+}
+
+export function countReports(text: string): number {
+  return splitReports(text).length;
+}
+
 export function parseChat(text: string, units: Unit[]): Candidate[] {
-  const numbered = parseNumberedReport(text, units);
-  const candidates = numbered.length ? numbered : parseFreeform(text, units);
+  const reports = splitReports(text);
+  const candidates = reports.flatMap((report) => {
+    const numbered = parseNumberedReport(report.text, units, report.startLine - 1);
+    return numbered.length
+      ? numbered
+      : parseFreeform(report.text, units, report.startLine - 1);
+  });
   const seen = new Map<string, Candidate>();
 
   for (const candidate of candidates) {
@@ -246,10 +304,10 @@ export function parseChat(text: string, units: Unit[]): Candidate[] {
     if (previous) {
       if (previous.amount === candidate.amount && previous.special === candidate.special) {
         candidate.duplicate = true;
-        candidate.issues.push("Duplikat dalam laporan yang sama.");
+        candidate.issues.push("Duplikat pada batch impor untuk tanggal dan unit yang sama.");
       } else {
         candidate.conflict = true;
-        candidate.issues.push("Ada laporan lain untuk unit dan tanggal sama dengan nilai berbeda.");
+        candidate.issues.push("Konflik pada batch impor: unit dan tanggal sama memiliki nilai berbeda.");
       }
     } else {
       seen.set(key, candidate);
