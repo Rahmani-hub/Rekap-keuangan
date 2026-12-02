@@ -48,7 +48,6 @@ export default function App() {
   const [chat,setChat] = useState("");
   const [message,setMessage] = useState("");
   const [kind,setKind] = useState<"success"|"warning"|"error">("success");
-  const [search,setSearch] = useState("");
   const [unitName,setUnitName] = useState("");
   const [aliases,setAliases] = useState("");
   const [selectedDate,setSelectedDate] = useState("");
@@ -65,7 +64,7 @@ export default function App() {
   const unitTotals = data.units.map(u=>({...u,total:sum(data.rows.filter(r=>r.unitId===u.id),"income")})).sort((a,b)=>b.total-a.total);
   const maxUnit = Math.max(1,...unitTotals.map(u=>u.total));
   const pending = data.rows.filter(r=>!r.approved&&!r.duplicate&&!r.conflict).length;
-  const filtered = data.rows.filter(r=>!search || [r.date??"",r.unitName??"",status(r),r.source].join(" ").toLowerCase().includes(search.toLowerCase()));
+  const filtered = data.rows;
   function notify(text:string,k:"success"|"warning"|"error"="success"){setMessage(text);setKind(k);}
   function processChat(){
     if(!chat.trim()){notify("Tempel laporan WhatsApp terlebih dahulu.","warning");return;}
