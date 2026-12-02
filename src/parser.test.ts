@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseChat } from "./parser";
+import { createId, parseChat } from "./parser";
 import type { Unit } from "./parser";
 
 const units: Unit[] = [
@@ -95,6 +95,13 @@ describe("WhatsApp numbered daily income report", () => {
       units
     );
     expect(rows[0]).toMatchObject({ date: "2026-12-01", unitId: "omi-putra", amount: 1500000, type: "income" });
+  });
+
+
+  it("creates a local ID without requiring crypto.randomUUID", () => {
+    const value = createId();
+    expect(typeof value).toBe("string");
+    expect(value.length).toBeGreaterThan(0);
   });
 
 });
